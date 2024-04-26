@@ -1,8 +1,22 @@
+% This script launch the viewing of the results for calibrations, after determining
+% the best fit values with the script runCalibrator.m.
+%
+% NB: Some other figures need to be implemented for the paper (work in progress 2023-09-15).    @todo
+
+% author: Sebastien Lenard, Benjamin Bruneau, Dimitri Lague
+% date: 2023-01-11
+
 clear all; close all;
 
 % Input parameters.
-%-----------------------------------------------------------------------------
+%---------------------------------------------------------------------------------------
 homeDir = 'C:\Tor\Dev\sebastien-lenard\'; % Home directory.
+% depositOnly: 1 or 0. If 1, base sources on observed negative dz in
+% observedDzFilename and
+% only run the deposition part of Slipos. In that case, cohesionRange and
+% phiRange are not used.
+depositOnly = 0; % 1 for Fig. 5.
+
 topoToolboxDir = [homeDir 'topotoolbox-master']; % Topotoolbox directory.
 % DEM filename of pre-earthquake landscape.
 % NB: Dem_2014_5m.tif generated using KuruhohaDEMCorrectAndResample.m.
@@ -12,28 +26,26 @@ demFilename = [homeDir 'slipos\Seb\0_Data\Dem_2014_5m.tif'];
 % NB: VM3C2_5m.mat generated using KuruhohaDEMCorrectAndResample.m.
 observedDzFilename = [homeDir 'slipos\Seb\0_Data\VM3C2_5m.mat'];
 
+% Fault map.
+faultMapFilename = [homeDir 'slipos\Seb\0_Data\HOPEfault.mat'];
+
+% Parameters derived from the best fit (obtained by runCalibrator):
 % Culmann unstability and erosion parameters:
-cohesion  = 5000.;  % Hillslope cohesion (Pa).
-phi       = 40.;     % Internal friction angle (degrees).
+cohesion  = 5000; %1047.129; 2024-01-15 %1000;%4000;  % Hillslope cohesion (Pa).
+phi       = 25; %18.5;  2024-01-15 %20.5; %41.5;     % Internal friction angle (degrees).
 
 % Deposition parameters:
-K         = 0.1585; %4893;%0.1584893;%2.41;   % Minimal deposit thickness (m).
-Sc        = 16.; %17.;     % Angle of repose in degrees.
-
-% depositOnly: 1 or 0. If 1, base sources on observed negative dz in
-% observedDzFilename and
-% only run the deposition part of Slipos. In that case, cohesionRange and
-% phiRange are not used.
-depositOnly = 0;
+K         = 0.1585; % Minimal deposit thickness (m).
+Sc        = 16.; % Angle of repose in degrees.
 
 % Run Slipos and calibrator F1.
-%-----------------------------------------------------------------------------
+%---------------------------------------------------------------------------------------
 addpath(genpath(topoToolboxDir));
 grid = RasterGrid(demFilename);
 rock = Rock(grid, cohesion, phi, K, Sc);
 landslide = Landslide(grid, rock);
-observedDzData = load(observedDzFilename);
-observedDz = reshape(observedDzData.VM3C2.Z, 1, numel(grid.z));
+observedDzGridObj = load(observedDzFilename).VM3C2;
+observedDz = reshape(observedDzGridObj.Z, 1, numel(grid.z));
 calibrator = Calibrator(grid, observedDz, cohesion, phi, ...
                 K, Sc, depositOnly);
 landslide.setCalibrator(calibrator);
@@ -41,40 +53,57 @@ landslide.run();
 calibrator.calcF1Score();
 
 % Run LandslideViewer
-%-----------------------------------------------------------------------------
+%---------------------------------------------------------------------------------------
 landslideViewer = LandslideViewer(landslide);
 % Predicted sources and deposits.
 caxis = [-25 25];
 cmap = 'dz';
 
 % Difference between predicted and observed positive dz.
-% (Deposits).
+% (Deposits) Map (Fig. 5b (unused), 8b).
 dz = max(landslide.deposits.dzForAllCells - ...
                 landslide.sources.dzForAllCells, 0) - ...
                 max(observedDz, 0);
 dz(calibrator.confusionMatrix.sources == 5 | ...
                 calibrator.confusionMatrix.deposits == 5) = 0; % Remove undetermined
-thisTitle = 'Difference predicted vs observed positive dz';
+thisTitle = 'Predicted minus observed positive dz variation (m)';
 landslideViewer.map(dz, caxis, cmap, thisTitle);   
 
+% Update Fig. 5 2024-04-25.
+% Predicted deposits map Fig. 5a.
+dz = max(landslide.deposits.dzForAllCells - ...
+                landslide.sources.dzForAllCells, 0);
+dz(calibrator.confusionMatrix.sources == 5 | ...
+                calibrator.confusionMatrix.deposits == 5) = 0; % Remove undetermined
+thisTitle = 'Predicted dz (m)';
+landslideViewer.map(dz, caxis, cmap, thisTitle);
+
+% Observed deposits map Fig. 5b.
+dz = max(observedDz, 0);
+dz(calibrator.confusionMatrix.sources == 5 | ...
+                calibrator.confusionMatrix.deposits == 5) = 0; % Remove undetermined
+thisTitle = 'Observed dz (m)';
+landslideViewer.map(dz, caxis, cmap, thisTitle);  
+
+% Histogram. Fig. 6c., 9b.
 thisXLabel = 'dz (m)';
 thisYLabel = 'Count';
 landslideViewer.histogram(dz, thisTitle, thisXLabel, thisYLabel);
 
 % Confusion matrix for deposits only.
 % True positive: 1, true negative: 2, false positive: 3, false negative: 4, 
-% undetermined: 5.
-%--------------------------------------------------------------------------------------
+% undetermined: 5 (Fig. 5a, 8a).
+%---------------------------------------------------------------------------------------
 val = calibrator.confusionMatrix.deposits;
 caxis = [1 5];
 cmap = 'confusionMatrix';
-thisTitle = 'Confusion matrix for deposits only';
+thisTitle = 'Predicted vs observed landslide deposit';
 landslideViewer.map(val, caxis, cmap, thisTitle);  
 
 
 % Distribution of predicted deposit thickness as a function of slope
-% (exclude deposits in observed eroded zones).
-%--------------------------------------------------------------------------------------
+% (exclude deposits in observed eroded zones) (Fig. 6b, 9a).
+%---------------------------------------------------------------------------------------
 slope = grid.getSlope();
 groups = [-1 0 1 5 10];
 thisTitle = 'Predicted positive dz by initial slope';
@@ -88,8 +117,8 @@ landslideViewer.cumulativeHistogram(slope, dz, groups, ...
 legend('no deposit', '0-1m', '1-5m', '5-10m', '>10m'); % no deposit= ~hypsometry
 
 % Distribution of observed deposit thickness as a function of slope
-% (exclude deposits in observed eroded zones).
-%--------------------------------------------------------------------------------------
+% (exclude deposits in observed eroded zones) (Fig. 6a).
+%---------------------------------------------------------------------------------------
 slope = grid.getSlope();
 groups = [-1 0 1 5 10];
 thisTitle = 'Observed positive dz by initial slope';
@@ -102,18 +131,20 @@ landslideViewer.cumulativeHistogram(slope, dz, groups, ...
     thisTitle, thisXLabel, thisYLabel);
 legend('no deposit', '0-1m', '1-5m', '5-10m', '>10m'); % no deposit= ~hypsometry
 
-
 % Confusion matrix for sources only.
 % True positive: 1, true negative: 2, false positive: 3, false negative: 4, 
-% undetermined: 5.
-%--------------------------------------------------------------------------------------
+% undetermined: 5 (Fig. 8c).
+%---------------------------------------------------------------------------------------
 val = calibrator.confusionMatrix.sources;
-caxis = [1 5];
-cmap = 'confusionMatrix';
-thisTitle = 'Confusion matrix for sources only';
+faultGridObj = load(faultMapFilename).HOPE;
+faultData = faultGridObj.Z; 
+val(~isnan(faultData)) = 6;
+caxis = [1 6];
+cmap = 'confusionMatrixWFault';
+thisTitle = 'Predicted vs observed landslide source';
 landslideViewer.map(val, caxis, cmap, thisTitle);  
 
-%--------------------------------------------------------------------------------------
+%---------------------------------------------------------------------------------------
 %--------------------------------------------------------------------------------------
 
 % Predicted sources and deposits.
@@ -125,7 +156,7 @@ dz = landslide.deposits.dzForAllCells - ...
 dz(calibrator.confusionMatrix.sources == 5 | ...
                 calibrator.confusionMatrix.deposits == 5) = 0; % Remove undetermined
 
-thisTitle = 'Predicted sources and deposits';
+thisTitle = 'Predicted sources and deposits (m)';
 landslideViewer.map(dz, caxis, cmap, thisTitle);
 
 % Predicted sources only.
@@ -175,6 +206,16 @@ landslideViewer.map(val, caxis, cmap, thisTitle);
 
 
 
+
+% Undetermined cells. Caption Fig. 7. 2024-04-25.
+%--------------------------------------------------------------------------------------
+
+tmpPredictedDepositDz = landslide.deposits.dzForAllCells( ...
+  ~isnan(landslide.deposits.dzForAllCells) & ~isnan(observedDz));
+tmpObservedDz = observedDz(~isnan(landslide.deposits.dzForAllCells) ...
+  & ~isnan(observedDz));
+undeterminedCellPercentage = sum(tmpPredictedDepositDz > 0 & tmpObservedDz <0) / ...
+  sum(tmpPredictedDepositDz > 0) * 100;
 
 
 
