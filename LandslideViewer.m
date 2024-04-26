@@ -49,7 +49,14 @@ classdef LandslideViewer < handle
                 255 255 255; ...                    % 2. True negative, white.
                 255 51 51; ...                        % 3. False positive, red.
                 255 153 51; ...                     % 4. False negative, orange.
-                32 32 32] / 255;                % 5. Undetermined, yellow.
+                32 32 32] / 255;                % 5. Undetermined, black.
+            
+            obj.colorMaps.confusionMatrixWFault = [0 128 255; ... % 1. True positive, blue.
+                255 255 255; ...                    % 2. True negative, white.
+                255 51 51; ...                        % 3. False positive, red.
+                255 153 51; ...                     % 4. False negative, orange.
+                32 32 32; ...                       % 5. Undetermined, black.
+                36 36 36] / 255;                    % 6. Fault, grey.
             
             obj.colorMaps.confusionMatrixWoUndetermined = ...
                 [0 128 255; ...                       % 1. True positive, blue.
@@ -66,6 +73,14 @@ classdef LandslideViewer < handle
                 (colors.colorCount - 1) /2, ...
                 colors.positive.low, colors.positive.high); 
             obj.colorMaps.dz = cat(1, cmap1, colors.zero, cmap2);
+            
+            obj.colorMaps.cohesionDeltaClass = [238 254 255; ... % 1. > 39500, light blue.
+                252 231 250; ...                    % 2. > 39000, light blue-purple.
+                255 153 51; ...                        % 3. >38000, light orange.
+                255 0 0; ...                       % 5. > 9, red.
+                36 36 36] / 255;                    % 6. Fault, grey.
+                
+                %255 51 153; ...                     % 4. > 30000, fuschia.
             
             obj.colorMaps.slopeDepositDz = ...
                 [255 255 255; ...                      
