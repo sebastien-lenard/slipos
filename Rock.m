@@ -18,6 +18,12 @@ classdef Rock < handle
     properties(Constant)
         rho = 2600;  % float. Rock density in kg/m3.
         g = 9.81;    % float. gravitational acceleration in m/s^2 (Pa.m^2/kg).
+        minAngleFactorForUnstableCell = 1; %1/ 5.7; % float. Arbitrary factor to multiply by 
+            % phi, which gives a slope angle in degrees below
+            % which a cell cannot be unstable. This angle was previously = Phi, but that
+            % artificially make stable some cells which can be not for phi > 7.
+            % This parameter probably depends on the setting.
+            % Update 2024-01-15: should be 1, physically impossible below 1.
         minRockitonDz = 0.1; % float. Minimal thickness of a rockiton in m,
                              % below which it is fully deposited.
         % maxCountOfLandslides  % int. Maximum amount of landslides.
@@ -55,8 +61,8 @@ classdef Rock < handle
             % Return
             % ------
             % Hc: vect(float). Culmann height in m.
-            Hc = 4 .* obj.cohesion ./ (obj.rho .* obj.g) .* (sind(slope) ...
-                    .* cosd(obj.phi)) ./ (1 - cosd(slope - obj.phi));
+            Hc = max(4 .* obj.cohesion ./ (obj.rho .* obj.g) .* (sind(slope) ...
+                    .* cosd(obj.phi)) ./ (1 - cosd(slope - obj.phi)), 0);
         end
 
         function depositionDz = getDepositThickness(obj, distance, dz, slope, ...
