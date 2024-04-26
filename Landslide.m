@@ -81,12 +81,13 @@ classdef Landslide < handle
             
             % Compute the "local Culmann" height for each cell of the grid
             % Keep only the unstable points 1) with positive height and
-                % 2) with slope above phi
+                % 2) with slope above a constant (was initially above phi)
             % MOD Seb 2023-01-12 MOD replace loop by matrix handling
             H = max(dzWithAdjacents, 0);
             Hc = rock.getCulmannHeight(slopesWithAdjacents);
             Hr = H ./ Hc;
-            Hr(find(slopesWithAdjacents < rock.phi)) = 0;
+            Hr(find(slopesWithAdjacents < ...
+                rock.phi * rock.minAngleFactorForUnstableCell)) = 0;
             maxHRatio = max(Hr, [], 2)';
             obj.maxInitSlope = max(slopesWithAdjacents, [], 2)';
                        
