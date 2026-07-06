@@ -208,13 +208,13 @@ classdef DisplayTools
             if ncolor == 3
                 if mod(n,2)==1
                     nmid = floor(n/2);
-                    cmap1 = createcolormap(nmid,color1,color2);
-                    cmap2 = createcolormap(nmid,color2,color3);
+                    cmap1 = DisplayTools.createcolormap(nmid,color1,color2);
+                    cmap2 = DisplayTools.createcolormap(nmid,color2,color3);
                     cmap = vertcat(cmap1,[color2(1),color2(2),color2(3)],cmap2);
                 else
                     nmid = n/2;
-                    cmap1 = createcolormap(nmid,color1,color2);
-                    cmap2 = createcolormap(nmid,color2,color3);
+                    cmap1 = DisplayTools.createcolormap(nmid,color1,color2);
+                    cmap2 = DisplayTools.createcolormap(nmid,color2,color3);
                     cmap = vertcat(cmap1,cmap2);
                 end
                 return
@@ -224,7 +224,7 @@ classdef DisplayTools
                 n_each = diff(round(linspace(0,n,ncolor+1)));
                 cmap = cell(ncolor,1);
                 for i = 1:ncolor-1
-                    cmap{i} = createcolormap(n_each(i), varargin{i+offset_color}, ...
+                    cmap{i} = DisplayTools.createcolormap(n_each(i), varargin{i+offset_color}, ...
                         varargin{i+1+offset_color});
                 end
                 cmap = vertcat(cmap{:});
