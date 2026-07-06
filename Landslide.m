@@ -36,6 +36,10 @@ classdef Landslide < handle
                     %   - dzForAllCells: vector(positive float). 
                     %       Absolute value of elevation difference caused by all
                     %       landslide erosion for all cells of the grid.
+                    %   - labelForAmalgamatedLandslides: vector(int). Unique
+                    %       amalgamated landslide label for each cell, identifying cells
+                    %       that constitutes an individual landslide source after
+                    %       amalgamation using bwlabel.
         deposits    % struct listing properties of deposition zones for each
                     %   landslide.  
                     %   Fields:
@@ -69,6 +73,27 @@ classdef Landslide < handle
             obj.sources.cellsByLandslide = {};
             obj.deposits.dzByLandslide = {};
             obj.deposits.cellsByLandslide = {};
+        end
+        
+        function assignLandslideLabelByAmalgamatingSourcesOrDeposits(obj)
+            % Amalgamates landslide sources by their connectivity. This affects a unique
+            % amalgamated landslide label to each cell.
+
+            % Reformat dz into a 2D Matrix
+            dzIn2D = reshape(obj.sources.dzForAllCells, ...
+                [obj.grid.rowCount, obj.grid.colCount]); 
+            
+            % Label Connected Components
+            % L is a matrix where each landslide 'island' has a unique ID
+            [L, numLandslides] = bwlabel(~isnan(dzIn2D) & dzIn2D > 0, 8);           
+            obj.sources.labelForAmalgamatedLandslides = L(:);
+            
+
+            dzIn2D = reshape(obj.deposits.dzForAllCells, ...
+                [obj.grid.rowCount, obj.grid.colCount]); 
+            [L, numLandslides] = bwlabel(~isnan(dzIn2D) & dzIn2D > 0, 8);
+            obj.deposits.labelForAmalgamatedLandslides = L(:);
+            
         end
         
         function calcUnstableCells(obj)
@@ -158,7 +183,9 @@ classdef Landslide < handle
                     obj.unstableCells.woLandslide = ...
                         [obj.unstableCells.woLandslide thisLandslideCells];
                     landslideIdx = landslideIdx - 1;
-                else    
+                else
+                    % Remove the initCell, which won't be eroded
+                    thisLandslideCells(thisLandslideCells == initCell) = [];
                     % Erode the cells of the landslide list
                     distance = grid.getDistanceBetweenCells(thisLandslideCells, initCell); 
                     Hc = distance .* failureAngleTan;
@@ -173,8 +200,33 @@ classdef Landslide < handle
                 end
                 % Remove from the unstable cell list the already failed cells
                 unstableCells = setdiff(unstableCells, thisLandslideCells);
+                unstableCells = setdiff(unstableCells, initCell);
             end
+
             obj.sources.dzForAllCells = grid.z - z;
+        end
+        
+        function arrayOfLabeledLandslides = getArrayOfLabeledLandslides(obj)
+            % Get a 2-D matrix that link each cell that is source of a landslide to the
+            %   label corresponding to the modeled landslide.
+            % Return
+            % ------
+            % arrayOfLabeledLandslides: 2-D int. Values identify cells of each
+            %   landslide on the raster grid. 0: no landslide. NaN: outside DEM.
+
+            A = landslide.sources.cellsByLandslide;
+            % number of pixels in each landslide
+            counts = cellfun(@length, A);
+
+            % vector of labels (e.g., [1, 1, 2, 2, 2])
+            labels = repelem(1:numel(A), counts);
+            % Flatten the cell array into one long vector of indices
+            allIndices = [A{:}];
+
+            % 4. Initialize the matrix and assign labels
+            arrayOfLabeledLandslides = zeros(obj.grid.rowCount, obj.grid.colCount);
+            arrayOfLabeledLandslides(allIndices) = labels;
+        
         end
         
         function setErosionFromDzVector(obj, dz)
@@ -348,6 +400,8 @@ classdef Landslide < handle
                 obj.calcErosion();
             end
             obj.calcDeposition();
+            
+            obj.assignLandslideLabelByAmalgamatingSourcesOrDeposits();
         end
         
         function setCalibrator(obj, calibrator)
