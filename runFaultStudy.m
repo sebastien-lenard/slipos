@@ -1,10 +1,10 @@
-% Fault study.
+% Fault study. (Fig. 9b or previous try that failed? 2025-04-30).
 % This script is used to calculate the optimal cohesion C to rupture each cell that
 % is an observed source of a landslide (here the Kuruhoa lidar dataset). Note that the
 % cohesion is probably a minimal value and not the real value, since calculation are
 % based on culmann unstable cells, and not on failing plane. 
 %
-% ibrate the model based on observations 
+% Calibrate the model based on observations 
 % (here the Kuruhoa lidar dataset) and giving a range of cohesion, phi, K and Sc.
 % We can also parameter depositOnly if we use the scars observed rather than model
 % them.
@@ -95,17 +95,19 @@ minimalCohesionDeltaToBeUnstable = cohesionInit - minimalCohesionToBeStable;
 % Run landslideViewer. Display cohesion calibrated value map.
 %---------------------------------------------------------------------------------------
 landslideViewer = LandslideViewer(landslide);
-val = minimalCohesionDeltaToBeUnstable;
 displayClasses = flip([0, 10000, 20000, 30000, 35000, 36000, 37000, 38000, 39000, 39500, 40000]);
-displayClasses = [40000, 39000, 37000, 35000, 9];
-for classIdx = 2:length(displayClasses)
-    displayClass = val <= displayClasses(classIdx - 1) & val > displayClasses(classIdx);
-    val(displayClass) = classIdx - 1;
+displayClasses = [40000, 39000, 37000, 35000, 10000, -1];
+displayClasses = [-1, 10000, 20000, 30000, 35000, 40000];
+val = nan(size(minimalCohesionDeltaToBeUnstable));
+for classIdx = 1:(length(displayClasses) - 1)
+    displayClass = minimalCohesionDeltaToBeUnstable <= displayClasses(classIdx + 1) & ...
+        minimalCohesionDeltaToBeUnstable > displayClasses(classIdx);
+    val(displayClass) = classIdx;
 end
     
 faultData = load(faultMapFilename).HOPE.Z;
-val(~isnan(faultData)) = 5;
-caxis = [1 5];
+val(~isnan(faultData)) = 7;
+caxis = [1 6];
 cmap = 'cohesionDeltaClass';
 thisTitle = 'Minimal cohesion decrease to destabilize cell (kPa)';
 landslideViewer.map(val, caxis, cmap, thisTitle);  
