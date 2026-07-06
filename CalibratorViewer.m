@@ -125,8 +125,8 @@ classdef CalibratorViewer < handle
             end
             fig = obj.createFigure();
             colormap(cmap);
-            %imagesc(obj.(xName), log(obj.(yName)), z);
-            surface(obj.(xName), obj.(yName), z, EdgeColor = 'none');
+            imagesc(obj.(xName), log(obj.(yName)), z);
+            %surface(obj.(xName), obj.(yName), z, EdgeColor = 'none');
             h = gca;
             h.TickDir = 'out';
             h.YAxis.MinorTick = 'on'; % Must turn on minor ticks if they are off
