@@ -48,7 +48,7 @@ cohesionInit = 40000; % Initial (pre-earthquake) cohesion in kPa.
 depositRMSECapMax = 10000;%2.5; % We cap to improve visibility.
 RMSECapMax = 5;%2.5; % We cap to improve visibility.
 
-% Run CalibrationViewer (Fig. 4, 7).
+% Run CalibrationViewer (Fig. 5, 7).
 %---------------------------------------------------------------------------------------
 % NB: We run only for the scores on deposits for the 2 sets of models.
 calibratorViewer = CalibratorViewer(calibratorFilename, cohesionInit, ...
